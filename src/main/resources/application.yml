@@ -1,0 +1,94 @@
+spring:
+  application:
+    name: billetterie-api
+
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/billetterie}
+      # Indispensable : depuis Spring Data MongoDB 3.0 la creation des index
+      # declares par @Indexed est desactivee par defaut. Sans cette ligne,
+      # l'unicite de l'email et du code de validation ne serait pas garantie en base.
+      auto-index-creation: true
+
+  mail:
+    host: ${SMTP_HOTE:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_UTILISATEUR:}
+    password: ${SMTP_MOTDEPASSE:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_TLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+  # Derriere le reverse proxy : permet a Spring de reconstruire les URL publiques
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+app:
+  # Origines autorisees pour le front Next.js
+  origines-autorisees: ${ORIGINES_AUTORISEES:http://localhost:3000}
+
+  jwt:
+    # OBLIGATOIRE en production : definir JWT_SECRET (32 caracteres minimum).
+    secret: ${JWT_SECRET:changez-moi-ce-secret-de-developpement-32c}
+    validite: ${JWT_VALIDITE:PT12H}
+
+  billetterie:
+    # Signe le contenu des QR codes. Distincte du secret JWT : une fuite de l'une
+    # ne compromet pas l'autre.
+    secret-signature: ${BILLET_SECRET:changez-moi-ce-secret-de-signature-des-qr}
+    # Delai accorde pour payer avant que la place ne reparte au stock.
+    delai-paiement: ${DELAI_PAIEMENT:PT15M}
+    # Frequence du job qui libere les reservations echues.
+    periode-expiration: PT1M
+    url-publique: ${URL_PUBLIQUE:http://localhost:3000}
+
+  stripe:
+    # false = paiement simule, aucun appel reseau (tests et demo hors-ligne).
+    actif: ${STRIPE_ACTIF:false}
+    cle-privee: ${STRIPE_CLE_PRIVEE:}
+    secret-webhook: ${STRIPE_SECRET_WEBHOOK:}
+    devise: eur
+
+  courriel:
+    actif: ${COURRIEL_ACTIF:false}
+    expediteur: ${COURRIEL_EXPEDITEUR:billetterie@asso-campus.fr}
+
+  amorce:
+    # Jeu de donnees de demo cree au demarrage si la base est vide.
+    actif: ${AMORCE_ACTIVE:true}
+
+logging:
+  level:
+    fr.ynov.billetterie: ${NIVEAU_LOG:INFO}
+    org.springframework.data.mongodb.core.MongoTemplate: ${NIVEAU_LOG_MONGO:INFO}

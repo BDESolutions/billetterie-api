@@ -1,0 +1,20 @@
+# Profil production : aucune valeur par defaut permissive.
+# Toutes les variables d'environnement listees ici sont obligatoires.
+app:
+  amorce:
+    actif: false
+  stripe:
+    actif: true
+  courriel:
+    actif: true
+
+logging:
+  level:
+    fr.ynov.billetterie: INFO
+    root: WARN
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

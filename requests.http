@@ -1,0 +1,154 @@
+### ===================================================================
+### Collection de demonstration - API Billetterie
+### A ouvrir avec l'extension "REST Client" (VS Code) ou IntelliJ HTTP Client.
+### Derouler les requetes dans l'ordre : les variables se remplissent toutes seules.
+### ===================================================================
+
+@hote = http://localhost:8080
+@motDePasse = MotDePasse2026!
+
+### 1. Connexion de l'organisateur de demonstration
+# @name connexionOrganisateur
+POST {{hote}}/api/auth/connexion
+Content-Type: application/json
+
+{
+  "email": "bde@asso-campus.fr",
+  "motDePasse": "{{motDePasse}}"
+}
+
+###
+@jetonOrganisateur = {{connexionOrganisateur.response.body.jeton}}
+
+### 2. Connexion de l'acheteur de demonstration
+# @name connexionAcheteur
+POST {{hote}}/api/auth/connexion
+Content-Type: application/json
+
+{
+  "email": "etudiant@asso-campus.fr",
+  "motDePasse": "{{motDePasse}}"
+}
+
+###
+@jetonAcheteur = {{connexionAcheteur.response.body.jeton}}
+
+### 3. Catalogue public (aucune authentification requise)
+# @name catalogue
+GET {{hote}}/api/evenements
+
+###
+@evenementId = {{catalogue.response.body.content[0].id}}
+
+### 4. Detail public d'un evenement
+GET {{hote}}/api/evenements/{{evenementId}}
+
+### 5. Creation d'un nouvel evenement (organisateur)
+# @name creationEvenement
+POST {{hote}}/api/evenements
+Authorization: Bearer {{jetonOrganisateur}}
+Content-Type: application/json
+
+{
+  "nom": "Afterwork developpeurs",
+  "description": "Rencontre informelle autour des projets etudiants.",
+  "dateDebut": "2027-03-18T19:00:00Z",
+  "lieu": "Ynov Campus Lille",
+  "prixCentimes": 800,
+  "placesTotal": 40
+}
+
+###
+@nouvelEvenementId = {{creationEvenement.response.body.id}}
+
+### 6. Ouverture de la vente
+PUT {{hote}}/api/evenements/{{nouvelEvenementId}}/statut?statut=OUVERT
+Authorization: Bearer {{jetonOrganisateur}}
+
+### 7. Reservation d'une place (acheteur)
+# @name reservation
+POST {{hote}}/api/billets/reservations
+Authorization: Bearer {{jetonAcheteur}}
+Content-Type: application/json
+
+{
+  "evenementId": "{{nouvelEvenementId}}"
+}
+
+###
+@billetId = {{reservation.response.body.billetId}}
+
+### 8. Paiement
+### - Mode demo (app.stripe.actif=false) : la requete ci-dessous confirme le billet.
+### - Mode Stripe reel : le front appelle Stripe.js avec le client_secret renvoye
+###   en etape 7, et c'est le webhook qui confirme le billet.
+POST {{hote}}/api/billets/{{billetId}}/paiement-simule
+Authorization: Bearer {{jetonAcheteur}}
+
+### 9. Mes billets
+GET {{hote}}/api/billets
+Authorization: Bearer {{jetonAcheteur}}
+
+### 10. Detail du billet (contient le code de validation une fois paye)
+GET {{hote}}/api/billets/{{billetId}}
+Authorization: Bearer {{jetonAcheteur}}
+
+### 11. Telechargement du QR code en PNG
+GET {{hote}}/api/billets/{{billetId}}/qrcode
+Authorization: Bearer {{jetonAcheteur}}
+
+### 12. Scan a l'entree
+### Le champ "code" doit contenir le contenu COMPLET lu dans le QR code,
+### au format <codeValidation>.<signature>, et non le seul codeValidation.
+### Pour le recuperer en demo : decoder l'image de l'etape 11,
+### ou lire le log applicatif de l'envoi du billet.
+POST {{hote}}/api/scan
+Authorization: Bearer {{jetonOrganisateur}}
+Content-Type: application/json
+
+{
+  "code": "COLLER_ICI_LE_CONTENU_DU_QR_CODE"
+}
+
+### 13. Second scan du meme billet : doit renvoyer valide = false
+POST {{hote}}/api/scan
+Authorization: Bearer {{jetonOrganisateur}}
+Content-Type: application/json
+
+{
+  "code": "COLLER_ICI_LE_CONTENU_DU_QR_CODE"
+}
+
+### 14. Liste des inscrits
+GET {{hote}}/api/organisateur/evenements/{{nouvelEvenementId}}/inscrits
+Authorization: Bearer {{jetonOrganisateur}}
+
+### 15. Statistiques de l'evenement
+GET {{hote}}/api/organisateur/evenements/{{nouvelEvenementId}}/statistiques
+Authorization: Bearer {{jetonOrganisateur}}
+
+### 16. Journal d'audit
+GET {{hote}}/api/organisateur/evenements/{{nouvelEvenementId}}/journal?limite=50
+Authorization: Bearer {{jetonOrganisateur}}
+
+### 17. Controle d'acces : un acheteur ne peut pas scanner (attendu : 403)
+POST {{hote}}/api/scan
+Authorization: Bearer {{jetonAcheteur}}
+Content-Type: application/json
+
+{
+  "code": "peu-importe.signature"
+}
+
+### 18. Validation des donnees (attendu : 400 avec le detail des champs)
+POST {{hote}}/api/evenements
+Authorization: Bearer {{jetonOrganisateur}}
+Content-Type: application/json
+
+{
+  "nom": "",
+  "dateDebut": "2020-01-01T20:00:00Z",
+  "lieu": "",
+  "prixCentimes": -5,
+  "placesTotal": 0
+}
